@@ -1,0 +1,51 @@
+name = "tk-client-intelligence-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[observability]
+enabled = true
+
+[vars]
+ENVIRONMENT = "production"
+ALLOWED_ORIGIN = "https://tksoftwaresolutions.com"
+ANALYTICS_RETENTION_DAYS = "180"
+SESSION_TTL_HOURS = "8"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tk-client-intelligence"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[[kv_namespaces]]
+binding = "CACHE"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[[r2_buckets]]
+binding = "DOCS"
+bucket_name = "tk-client-documents"
+
+[[queues.producers]]
+binding = "NOTIFICATIONS"
+queue = "tk-notifications"
+
+[[queues.consumers]]
+queue = "tk-notifications"
+max_batch_size = 10
+max_batch_timeout = 10
+
+# Configure production route in the Cloudflare dashboard or add:
+# [[routes]]
+# pattern = "tksoftwaresolutions.com/api/*"
+# zone_name = "tksoftwaresolutions.com"
+
+# Required secrets (never place values in this file):
+# wrangler secret put AI_PROVIDER_API_KEY
+# wrangler secret put AI_PROVIDER_BASE_URL
+# wrangler secret put AI_MODEL
+# wrangler secret put AI_MAX_MONTHLY_USD
+# wrangler secret put MFA_ENCRYPTION_KEY
+# wrangler secret put RESEND_API_KEY
+# wrangler secret put NOTIFY_EMAIL
+# wrangler secret put FROM_EMAIL
+# wrangler secret put TURNSTILE_SECRET_KEY
