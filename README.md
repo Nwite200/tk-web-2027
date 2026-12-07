@@ -34,7 +34,7 @@ The visual direction follows the supplied dark-navy reference: layered rounded-g
 
 More preview images are in [docs/preview](docs/preview):
 
-- `admin-leads.png`, `admin-analytics.png`, `admin-login.png`, `admin-mobile.png`, `admin-concierge.png`, `concierge-mobile.png`
+- `admin-leads.png`, `admin-analytics.png`, `admin-mobile.png`, `admin-concierge.png`, `concierge-mobile.png`
 - `service-ai.png`
 - Full-resolution captures in the local, git-ignored `screenshots/` folder
 
@@ -91,17 +91,13 @@ Worker type check:
 npm run typecheck:worker
 ```
 
-### Demo administrator accounts
+### Demo access
 
 Local demo only. Browser-local auth is not a production security boundary.
 
-| Role | Email | Password |
-| --- | --- | --- |
-| Owner | `owner@tksoftwaresolutions.com` | `[REMOVED_DEMO_CREDENTIAL]` |
-| Admin | `admin@tksoftwaresolutions.com` | `[REMOVED_DEMO_CREDENTIAL]` |
-| Analyst | `analyst@tksoftwaresolutions.com` | `[REMOVED_DEMO_CREDENTIAL]` |
+Open `/admin/login` and choose **Owner demo**, **Admin demo** or **Analyst demo**. No demo password is stored in this repository. The role buttons create a local session for previewing permissions and workflows.
 
-Open `/admin/login`. In production, no demo accounts are shipped; create the first owner with `worker/scripts/create-admin.mjs` and enrol MFA immediately.
+The previous demo credentials were removed and rotated after a credential-scanner alert. They no longer authenticate. See `docs/SECURITY.md` section 9A for the remediation record. In production, demo access is not shipped; create the first owner with `worker/scripts/create-admin.mjs`, use a strong password held only in your secret manager, and enrol MFA immediately. Remove the demo role buttons when the server-backed auth adapter is enabled.
 
 ---
 
@@ -333,7 +329,7 @@ Screenshots are stored in `screenshots/` (excluded from git by default):
 - `concierge-greeting.png`, `final-concierge-chat.png`, `concierge-lead-success.png`, `final-concierge-showcase.png`, `final-concierge-mobile.png`, `final-admin-concierge.png`
 - `final-about.png`, `final-services.png`, `final-service-ai.png`, `final-industry.png`, `final-work.png`, `final-case.png`, `final-pricing.png`, `final-article.png`, `final-contact.png`, `final-assessment.png`
 - `final-admin-overview.png`, `final-admin-leads.png`, `final-admin-ai.png`, `final-admin-proposals.png`, `final-admin-analytics.png`, `final-admin-projects.png`, `final-admin-settings.png`, `final-admin-mobile.png`
-- `admin-login.png`, `e2e-thankyou.png`, `e2e-proposal.png`
+- `e2e-thankyou.png`, `e2e-proposal.png`
 - Supporting viewport checks: `home-390.png`, `home-768.png`, `home-820.png`, `home-1024.png`, `admin-mobile-leads.png`
 
 Run `node scripts/capture.mjs`, `node scripts/routes.mjs`, `node scripts/a11y.mjs` and `node scripts/e2e.mjs` against the development server to regenerate evidence.

@@ -17,8 +17,8 @@ await page.goto(base+"/services/ai-automation",{waitUntil:"networkidle0"}); awai
 await page.goto(base+"/start-project",{waitUntil:"networkidle0"}); await page.screenshot({path:"screenshots/mobile-assessment-390.png"});
 // admin mobile
 await page.goto(base+"/admin/login",{waitUntil:"networkidle0"});
-const bs=await page.$$("button"); for(const b of bs){const t=await page.evaluate(el=>el.textContent,b);if(t?.includes("Fill demo")) await b.click();}
-await page.click('button[type="submit"]'); await new Promise(r=>setTimeout(r,1600));
+const bs=await page.$$("button"); for(const b of bs){const t=await page.evaluate(el=>el.textContent,b);if(t?.includes("Owner demo")) await b.click();}
+await new Promise(r=>setTimeout(r,1600));
 for (const route of ["/admin","/admin/leads","/admin/leads/ld_priya","/admin/analytics","/admin/settings"]) {
  await page.goto(base+route,{waitUntil:"networkidle0"}); await new Promise(r=>setTimeout(r,250));
  const info=await page.evaluate(()=>({sw:document.documentElement.scrollWidth,iw:innerWidth}));

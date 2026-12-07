@@ -26,8 +26,8 @@ await p.screenshot({path:"screenshots/final-concierge-showcase.png"});
 // admin
 await p.setViewport({width:1440,height:1000});
 await p.goto("http://localhost:5173/admin/login",{waitUntil:"networkidle0"});
-bs=await p.$$("button");for(const btn of bs){const t=await p.evaluate(el=>el.textContent,btn);if(t?.includes("Fill demo")){await btn.click();break;}}
-await p.click('button[type="submit"]');await new Promise(r=>setTimeout(r,1500));
+bs=await p.$$("button");for(const btn of bs){const t=await p.evaluate(el=>el.textContent,btn);if(t?.includes("Owner demo")){await btn.click();break;}}
+await new Promise(r=>setTimeout(r,1600));
 await p.goto("http://localhost:5173/admin/concierge",{waitUntil:"networkidle0"});await new Promise(r=>setTimeout(r,600));
 await p.screenshot({path:"screenshots/final-admin-concierge.png"});
 await p.goto("http://localhost:5173/admin/concierge?tab=conversations&conversation=cc_demo_retail",{waitUntil:"networkidle0"});await new Promise(r=>setTimeout(r,500));await p.screenshot({path:"screenshots/final-admin-concierge-transcript.png"});

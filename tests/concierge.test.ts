@@ -249,10 +249,10 @@ describe("AI Concierge data flow", () => {
 
   it("restricts Concierge configuration to the concierge permission", async () => {
     const store = await loadStore();
-    await store.signIn("analyst@tksoftwaresolutions.com", "[REMOVED_DEMO_CREDENTIAL]");
+    await store.signInDemo("analyst");
     expect(() => store.updateConciergeConfig({ enabled: false })).toThrow(/permission/i);
     store.signOut();
-    await store.signIn("admin@tksoftwaresolutions.com", "[REMOVED_DEMO_CREDENTIAL]");
+    await store.signInDemo("admin");
     store.updateConciergeConfig({ greetingDelaySeconds: 6 });
     expect(store.getConciergeConfig().greetingDelaySeconds).toBe(6);
     expect(store.getDbSnapshot().audit.some((entry) => entry.action === "concierge.config_updated")).toBe(true);
@@ -272,7 +272,7 @@ describe("AI Concierge data flow", () => {
 
   it("keeps admin knowledge changes versioned and audited", async () => {
     const store = await loadStore();
-    await store.signIn("owner@tksoftwaresolutions.com", "[REMOVED_DEMO_CREDENTIAL]");
+    await store.signInDemo("owner");
     const created = store.saveKnowledgeEntry({
       type: "faq",
       title: "Test approved entry",

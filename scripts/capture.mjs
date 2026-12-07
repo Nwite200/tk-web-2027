@@ -24,8 +24,8 @@ await shot("/","final-home-mobile",390,844);
 // admin
 await p.setViewport({width:1440,height:1000});
 await p.goto(base+"/admin/login",{waitUntil:"networkidle0"});
-const bs=await p.$$("button"); for(const btn of bs){const t=await p.evaluate(el=>el.textContent,btn); if(t?.includes("Fill demo")) await btn.click();}
-await p.click('button[type="submit"]'); await new Promise(r=>setTimeout(r,1500));
+const bs=await p.$$("button"); for(const btn of bs){const t=await p.evaluate(el=>el.textContent,btn); if(t?.includes("Owner demo")) await btn.click();}
+await new Promise(r=>setTimeout(r,1600));
 await shot("/admin","final-admin-overview",1440,1000,false);
 await shot("/admin/leads","final-admin-leads",1440,1000,false);
 await shot("/admin/ai-intelligence","final-admin-ai",1440,1000,false);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Eye, EyeSlash, Fingerprint, LockKey, ShieldCheck, WarningCircle } from "@phosphor-icons/react";
-import { getPendingMfaEmail, signIn, useSession } from "../../lib/store";
+import { getPendingMfaEmail, signIn, signInDemo, useSession } from "../../lib/store";
 import { usePageMeta } from "../../lib/seo";
 import { Logo } from "../../components/brand/Logo";
 
@@ -16,8 +16,11 @@ export function AdminLoginPage() {
   const [code, setCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [mfaEmail, setMfaEmail] = useState<string | null>(null);
+  const [demoRole, setDemoRole] = useState<"owner" | "admin" | "analyst" | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [demoBusy, setDemoBusy] = useState<"owner" | "admin" | "analyst" | null>(null);
+  const demoAvailable = import.meta.env.DEV || ["localhost", "127.0.0.1"].includes(window.location.hostname);
 
   useEffect(() => {
     const pending = getPendingMfaEmail();
@@ -26,11 +29,32 @@ export function AdminLoginPage() {
 
   if (session) return <Navigate to={from} replace />;
 
+  const openDemo = async (role: "owner" | "admin" | "analyst") => {
+    setError("");
+    setDemoBusy(role);
+    const result = await signInDemo(role, code || undefined);
+    setDemoBusy(null);
+    if (result.ok) {
+      navigate(from, { replace: true });
+      return;
+    }
+    if ("mfaRequired" in result && result.mfaRequired) {
+      setDemoRole(role);
+      setMfaEmail(result.email);
+      return;
+    }
+    if ("error" in result) setError(result.error);
+  };
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
+    if (mfaEmail && demoRole) {
+      await openDemo(demoRole);
+      return;
+    }
     if (!email.trim() || !password) {
-      setError("Enter your email and password.");
+      setError("Enter your email and password, or use a local demo role below.");
       return;
     }
     setBusy(true);
@@ -133,7 +157,7 @@ export function AdminLoginPage() {
                     autoFocus
                   />
                   <div className="mt-3 flex items-center justify-between">
-                    <button type="button" className="text-[10px] text-electric-300" onClick={() => { setMfaEmail(null); setCode(""); setError(""); }}>Use a different account</button>
+                    <button type="button" className="text-[10px] text-electric-300" onClick={() => { setMfaEmail(null); setDemoRole(null); setCode(""); setError(""); }}>Use a different account</button>
                     <span className="text-[9px] text-mist-600">Codes refresh every 30 seconds</span>
                   </div>
                 </div>
@@ -146,7 +170,7 @@ export function AdminLoginPage() {
               )}
 
               <button type="submit" className="btn btn-primary w-full" disabled={busy}>
-                {busy ? "Verifying..." : mfaEmail ? "Verify and continue" : "Sign in securely"}
+                {busy ? "Verifying..." : demoBusy ? "Opening demo..." : mfaEmail ? (demoRole ? "Verify demo session" : "Verify and continue") : "Sign in securely"}
                 {!busy && <ArrowRight size={15} weight="bold" />}
               </button>
             </form>
@@ -157,20 +181,18 @@ export function AdminLoginPage() {
             </div>
           </div>
 
-          <div className="mt-4 rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-4">
-            <div className="flex items-center justify-between">
-              <div className="font-mono text-[8px] uppercase tracking-[0.14em] text-amber-400">Local demo environment</div>
-              <button
-                type="button"
-                onClick={() => { setEmail("owner@tksoftwaresolutions.com"); setPassword("[REMOVED_DEMO_CREDENTIAL]"); setCode(""); setError(""); }}
-                className="text-[9px] text-amber-400 underline decoration-amber-400/30 underline-offset-2 hover:text-amber-300"
-              >
-                Fill demo credentials
-              </button>
+          {demoAvailable && <div className="mt-4 rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-4">
+            <div className="font-mono text-[8px] uppercase tracking-[0.14em] text-amber-400">Local demo access</div>
+            <p className="mt-2 text-[9.5px] leading-4 text-mist-500">Open a local role without a committed password. Demo sessions and data stay in this browser.</p>
+            <div className="mt-3 grid grid-cols-3 gap-1.5">
+              {(["owner", "admin", "analyst"] as const).map((role) => (
+                <button key={role} type="button" onClick={() => void openDemo(role)} disabled={Boolean(demoBusy)} className="rounded-lg border border-white/10 bg-white/[0.035] px-2 py-2 text-[9px] text-mist-300 transition hover:border-electric-400/30 hover:text-white disabled:opacity-50">
+                  {demoBusy === role ? "Opening..." : `${role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Analyst"} demo`}
+                </button>
+              ))}
             </div>
-            <p className="mt-2 text-[9.5px] leading-4 text-mist-500">Owner: owner@tksoftwaresolutions.com / [REMOVED_DEMO_CREDENTIAL]<br />Admin: admin@tksoftwaresolutions.com / [REMOVED_DEMO_CREDENTIAL]</p>
-            <p className="mt-2 text-[9px] leading-4 text-mist-600">Demo data is stored in this browser. Production auth, rate limits and MFA enforcement run through the server API described in the deployment documentation.</p>
-          </div>
+            <p className="mt-2 text-[8.5px] leading-4 text-mist-600">No demo password is stored in this repository. Production authentication uses server-side credentials and MFA. Remove demo access when the server adapter is enabled.</p>
+          </div>}
 
           <div className="mt-6 flex items-center justify-between text-[10px] text-mist-600">
             <Link to="/" className="flex items-center gap-1.5 hover:text-mist-300"><ArrowLeft size={11} /> Back to website</Link>

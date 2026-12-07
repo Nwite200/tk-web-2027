@@ -4,8 +4,8 @@ const axeSource = fs.readFileSync("node_modules/axe-core/axe.min.js", "utf8");
 const b = await puppeteer.launch({ executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: "new" });
 const p = await b.newPage();
 await p.goto("http://localhost:5173/admin/login", { waitUntil: "networkidle0" });
-const bs = await p.$$("button"); for (const btn of bs) { const t = await p.evaluate(el => el.textContent, btn); if (t?.includes("Fill demo")) await btn.click(); }
-await p.click('button[type="submit"]'); await new Promise(r => setTimeout(r, 1600));
+const bs = await p.$$("button"); for (const btn of bs) { const t = await p.evaluate(el => el.textContent, btn); if (t?.includes("Owner demo")) await btn.click(); }
+await new Promise(r => setTimeout(r, 1600));
 for (const route of ["/admin", "/admin/leads", "/admin/leads/ld_priya", "/admin/analytics", "/admin/settings"]) {
   await p.goto("http://localhost:5173" + route, { waitUntil: "networkidle0" });
   await new Promise(r => setTimeout(r, 300));

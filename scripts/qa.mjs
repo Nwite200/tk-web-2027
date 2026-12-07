@@ -69,10 +69,9 @@ if (mode === "mobile") {
   const buttons = await page.$$("button");
   for (const button of buttons) {
     const text = await page.evaluate((el) => el.textContent, button);
-    if (text && text.includes("Fill demo credentials")) { await button.click(); break; }
+    if (text && text.includes("Owner demo")) { await button.click(); break; }
   }
   await new Promise((r) => setTimeout(r, 300));
-  await page.click('button[type="submit"]');
   await new Promise((r) => setTimeout(r, 1500));
   console.log("After login URL:", page.url());
   await page.screenshot({ path: "screenshots/admin-overview.png" });

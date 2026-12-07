@@ -49,8 +49,8 @@ const data=await p.evaluate(()=>{const db=JSON.parse(localStorage.getItem("tk.db
 console.log(JSON.stringify(data,null,2));
 // admin leads check
 await p.goto("http://localhost:5173/admin/login",{waitUntil:"networkidle0"});
-buttons=await p.$$("button"); for(const btn of buttons){const t=await p.evaluate(el=>el.textContent,btn);if(t?.includes("Fill demo")){await btn.click();break;}}
-await p.click('button[type="submit"]'); await new Promise(r=>setTimeout(r,1400));
+buttons=await p.$$("button"); for(const btn of buttons){const t=await p.evaluate(el=>el.textContent,btn);if(t?.includes("Owner demo")){await btn.click();break;}}
+await new Promise(r=>setTimeout(r,1600));
 await p.goto("http://localhost:5173/admin/leads",{waitUntil:"networkidle0"}); await new Promise(r=>setTimeout(r,500));
 console.log("Lead visible in admin:", (await p.evaluate(()=>document.body.innerText)).includes("FreshMart Supermarket"));
 await b.close();

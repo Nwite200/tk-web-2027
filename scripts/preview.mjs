@@ -17,8 +17,8 @@ await shot("/start-project","assessment",1440,1000,0);
 await shot("/pricing","pricing",1440,1000,620);
 await shot("/services/ai-automation","service-ai",1440,1000,0);
 await shot("/admin/login","admin-login",1440,1000,0);
-const bs=await p.$$("button"); for(const btn of bs){const t=await p.evaluate(el=>el.textContent,btn);if(t?.includes("Fill demo")) await btn.click();}
-await p.click('button[type="submit"]'); await new Promise(r=>setTimeout(r,1600));
+const bs=await p.$$("button"); for(const btn of bs){const t=await p.evaluate(el=>el.textContent,btn);if(t?.includes("Owner demo")) await btn.click();}
+await new Promise(r=>setTimeout(r,1600));
 await shot("/admin","admin-overview",1440,1000,0);
 await shot("/admin/leads","admin-leads",1440,1000,0);
 await shot("/admin/leads/ld_priya","admin-ai",1440,1000,0);

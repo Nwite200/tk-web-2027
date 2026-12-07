@@ -33,8 +33,8 @@ await new Promise(r=>setTimeout(r,300));
 console.log("USD display:", (await page.evaluate(()=>document.body.innerText)).includes("$750"));
 // login
 await page.goto(base+"/admin/login",{waitUntil:"networkidle0"});
-const bs=await page.$$("button"); for(const b of bs){const t=await page.evaluate(el=>el.textContent,b);if(t?.includes("Fill demo")) await b.click();}
-await page.click('button[type="submit"]'); await new Promise(r=>setTimeout(r,1600));
+const bs=await page.$$("button"); for(const b of bs){const t=await page.evaluate(el=>el.textContent,b);if(t?.includes("Owner demo")) await b.click();}
+await new Promise(r=>setTimeout(r,1600));
 const adminRoutes=["/admin","/admin/leads","/admin/leads/ld_priya","/admin/crm","/admin/ai-intelligence","/admin/proposals","/admin/clients","/admin/projects","/admin/tasks","/admin/support","/admin/analytics","/admin/marketing","/admin/reports","/admin/finance","/admin/team","/admin/settings"];
 for (const route of adminRoutes) {
   errors.length=0;

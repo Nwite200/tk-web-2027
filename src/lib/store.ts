@@ -203,6 +203,29 @@ export type LoginResult =
   | { ok: false; error: string }
   | { ok: false; mfaRequired: true; email: string };
 
+function startAdminSession(user: AdminUser, action = "auth.login", meta = "") {
+  const active: AuthSession = {
+    userId: user.id,
+    role: user.role,
+    token: randomHex(24),
+    expiresAt: Date.now() + 8 * 3_600_000,
+    mfaVerified: user.mfaEnabled,
+  };
+  session = active;
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(active));
+  sessionStorage.removeItem(PENDING_KEY);
+
+  const next = addAudit(
+    { ...db, users: db.users.map((u) => (u.id === user.id ? { ...u, lastActiveAt: new Date().toISOString() } : u)) },
+    user.name,
+    action,
+    "Admin console",
+    meta || `${user.role} session; MFA ${user.mfaEnabled ? "verified" : "not enrolled"}`,
+  );
+  commit(addActivity(next, user.name, "Signed in to the admin console", "Lagos, NG", "auth"));
+  notifyAuth();
+}
+
 export async function signIn(email: string, password: string, code?: string): Promise<LoginResult> {
   const normalized = email.trim().toLowerCase();
   const user = db.users.find((candidate) => candidate.email.toLowerCase() === normalized);
@@ -222,26 +245,32 @@ export async function signIn(email: string, password: string, code?: string): Pr
     if (!valid) return { ok: false, error: "That verification code is not valid. Try the current code from your authenticator." };
   }
 
-  const active: AuthSession = {
-    userId: user.id,
-    role: user.role,
-    token: randomHex(24),
-    expiresAt: Date.now() + 8 * 3_600_000,
-    mfaVerified: user.mfaEnabled,
-  };
-  session = active;
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(active));
-  sessionStorage.removeItem(PENDING_KEY);
+  startAdminSession(user);
+  return { ok: true };
+}
 
-  const next = addAudit(
-    { ...db, users: db.users.map((u) => (u.id === user.id ? { ...u, lastActiveAt: new Date().toISOString() } : u)) },
-    user.name,
-    "auth.login",
-    "Admin console",
-    `${user.role} session; MFA ${user.mfaEnabled ? "verified" : "not enrolled"}`,
-  );
-  commit(addActivity(next, user.name, "Signed in to the admin console", "Lagos, NG", "auth"));
-  notifyAuth();
+/**
+ * Local demo access. This deliberately does not use a committed password.
+ * It must be removed when the production server-backed auth adapter is enabled.
+ */
+export async function signInDemo(role: "owner" | "admin" | "analyst", code?: string): Promise<LoginResult> {
+  const localHost = typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  if (!import.meta.env.DEV && !localHost) {
+    return { ok: false, error: "Demo access is only available in the local development environment." };
+  }
+  const user = db.users.find((candidate) => candidate.role === role && candidate.status === "active");
+  if (!user) return { ok: false, error: "Demo access is not configured for that role." };
+
+  if (user.mfaEnabled) {
+    if (!code) {
+      sessionStorage.setItem(PENDING_KEY, JSON.stringify({ email: user.email, expiresAt: Date.now() + 5 * 60_000 }));
+      return { ok: false, mfaRequired: true, email: user.email };
+    }
+    const valid = user.mfaSecret ? await verifyTotp(user.mfaSecret, code) : false;
+    if (!valid) return { ok: false, error: "That verification code is not valid. Try the current code from your authenticator." };
+  }
+
+  startAdminSession(user, "auth.demo_login", `Local demo access · ${user.role}; MFA ${user.mfaEnabled ? "verified" : "not enrolled"}`);
   return { ok: true };
 }
 

@@ -64,8 +64,7 @@ await p.screenshot({path:"screenshots/e2e-thankyou.png",fullPage:false});
 // login
 await p.goto(base+"/admin/login",{waitUntil:"networkidle0"});
 const fill = await p.$$("button");
-for (const btn of fill) { const t = await p.evaluate(el=>el.textContent,btn); if (t?.includes("Fill demo")) await btn.click(); }
-await p.click('button[type="submit"]');
+for (const btn of fill) { const t = await p.evaluate(el=>el.textContent,btn); if (t?.includes("Owner demo")) await btn.click(); }
 await new Promise(r=>setTimeout(r,1500));
 console.log("ADMIN URL:",p.url());
 await p.goto(base+"/admin/leads",{waitUntil:"networkidle0"});

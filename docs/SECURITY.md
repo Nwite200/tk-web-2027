@@ -191,6 +191,19 @@ Treat these as release blockers, not footnotes. If a requirement cannot be met, 
 
 ---
 
+## 9A. Credential exposure remediation
+
+A credential scanner reported static demo passwords committed to the public repository. No live production system used those values. The following remediation was applied:
+
+- Removed all plaintext demo passwords from source, documentation, tests and committed screenshots.
+- Replaced password-based demo sign-in with local-only role access (`owner`, `admin`, `analyst`) that is available only on localhost or the development server.
+- Rotated the seeded local password hashes so the previously exposed values no longer authenticate.
+- Removed the old demo login screenshot from the repository.
+- Rewrote Git history to remove the exposed strings and force-pushed the cleaned history.
+- Documented that production demo access must be removed when the Worker-backed authentication adapter is enabled.
+
+The old credential values must be treated as compromised even though they were demo-only. Do not reuse them anywhere. If the scanner alert remains visible against an old commit, mark it resolved after confirming that the credential has been rotated and the commit is no longer on a branch.
+
 ## 10. Incident response
 
 1. Contain: revoke sessions, rotate secrets, disable affected integrations.

@@ -92,7 +92,7 @@ describe("assessment persistence and duplicate protection", () => {
 describe("authentication, roles and MFA", () => {
   it("signs in a seeded owner and loads the correct permissions", async () => {
     const store = await loadStore();
-    const result = await store.signIn("owner@tksoftwaresolutions.com", "[REMOVED_DEMO_CREDENTIAL]");
+    const result = await store.signInDemo("owner");
     expect(result.ok).toBe(true);
     const user = store.currentUser();
     expect(user?.role).toBe("owner");
@@ -110,7 +110,7 @@ describe("authentication, roles and MFA", () => {
 
   it("enforces least privilege for an analyst", async () => {
     const store = await loadStore();
-    await store.signIn("analyst@tksoftwaresolutions.com", "[REMOVED_DEMO_CREDENTIAL]");
+    await store.signInDemo("analyst");
     const user = store.currentUser();
     expect(user?.role).toBe("analyst");
     expect(store.can(user?.role, "leads:write")).toBe(true);
@@ -122,7 +122,7 @@ describe("authentication, roles and MFA", () => {
   it("enrolls MFA and requires a valid TOTP at the next sign-in", async () => {
     const store = await loadStore();
     const { generateTotp } = await import("../src/lib/crypto");
-    await store.signIn("owner@tksoftwaresolutions.com", "[REMOVED_DEMO_CREDENTIAL]");
+    await store.signInDemo("owner");
     const owner = store.currentUser()!;
     const setup = await store.beginMfaSetup(owner.id, owner.email);
     const code = await generateTotp(setup.secret);
@@ -130,11 +130,11 @@ describe("authentication, roles and MFA", () => {
     expect(confirmed.ok).toBe(true);
     store.signOut();
 
-    const passwordOnly = await store.signIn("owner@tksoftwaresolutions.com", "[REMOVED_DEMO_CREDENTIAL]");
+    const passwordOnly = await store.signInDemo("owner");
     expect(passwordOnly.ok).toBe(false);
     if (!passwordOnly.ok) expect("mfaRequired" in passwordOnly && passwordOnly.mfaRequired).toBe(true);
 
-    const withCode = await store.signIn("owner@tksoftwaresolutions.com", "[REMOVED_DEMO_CREDENTIAL]", await generateTotp(setup.secret));
+    const withCode = await store.signInDemo("owner", await generateTotp(setup.secret));
     expect(withCode.ok).toBe(true);
     expect(store.currentUser()?.mfaEnabled).toBe(true);
   });
@@ -144,7 +144,7 @@ describe("lead-to-proposal workflow", () => {
   it("prevents sending a proposal before human approval", async () => {
     const store = await loadStore();
     const submitted = store.submitAssessment(input("proposal@example.com"), { startedAt: Date.now() - 10_000 });
-    await store.signIn("owner@tksoftwaresolutions.com", "[REMOVED_DEMO_CREDENTIAL]");
+    await store.signInDemo("owner");
     const proposal = store.createProposalFromLead(submitted.lead!.id);
     expect(proposal.status).toBe("draft");
     expect(() => store.markProposalSent(proposal.id)).toThrow(/approved/i);
@@ -164,7 +164,7 @@ describe("lead-to-proposal workflow", () => {
   it("records AI-assisted outreach as pending approval and never marks it sent", async () => {
     const store = await loadStore();
     const submitted = store.submitAssessment(input("outreach@example.com"), { startedAt: Date.now() - 10_000 });
-    await store.signIn("owner@tksoftwaresolutions.com", "[REMOVED_DEMO_CREDENTIAL]");
+    await store.signInDemo("owner");
     const approval = store.generateOutreachDraft(submitted.lead!.id);
     expect(approval.status).toBe("pending");
     expect(approval.type).toBe("message");
