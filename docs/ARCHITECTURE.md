@@ -112,7 +112,23 @@ Commercial conversions to Naira use explicit indicative rates in `src/lib/scorin
 
 ---
 
-## 4. API
+## 4. TK AI Concierge architecture
+
+The public assistant and its admin surface share a grounded conversation engine:
+
+- `src/lib/concierge/knowledge.ts` builds the initial approved knowledge entries from the same service, industry, pricing and case-study data as the public site.
+- `src/lib/concierge/engine.ts` performs intent detection, service and industry recognition, token-based knowledge retrieval, page-aware suggestions, answer composition and human/support escalation. It only answers from active knowledge entries.
+- `src/lib/concierge/metrics.ts` provides aggregate conversation, lead, handover, feedback and intent metrics for the admin dashboard.
+- `src/components/concierge/ConciergeWidget.tsx` owns the launcher, page-aware greeting, transcript, typing state, forms, feedback and mobile layout.
+- `src/components/concierge/ConciergeForms.tsx` provides consent-based lead, handover and support forms. No form reports success until the local repository records it.
+- `src/pages/admin/Concierge.tsx` manages conversations, transcripts, handovers, versioned knowledge, configuration, escalation rules and quality review.
+- The local store synchronises across open browser tabs so an open admin view receives new conversations. This is demo-mode behaviour; production uses the server API.
+
+The knowledge base is versioned in the local store and mirrored in the D1 schema (`worker/migrations/0003_concierge.sql`). The agent remains provider-independent: the local deterministic engine is active; no external model call is made unless a server provider is explicitly configured and wired.
+
+The persona portrait is synthetic and stored locally at `public/images/concierge-avatar.jpg`. It is not a real person.
+
+## 4A. API
 
 The Worker uses a compact explicit router to avoid an unnecessary dependency. It returns JSON for all API endpoints except authenticated document downloads. Key endpoint groups:
 

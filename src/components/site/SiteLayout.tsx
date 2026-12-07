@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import { Navbar } from "./Navbar";
 import { SiteFooter } from "./SiteFooter";
 import { ConsentBanner } from "./ConsentBanner";
+import { ConciergeWidget } from "../concierge/ConciergeWidget";
 import { ensureSampleAnalytics, getConsent, trackPageView } from "../../lib/analytics";
 
 export function SiteLayout() {
@@ -38,6 +39,7 @@ export function SiteLayout() {
       </main>
       <SiteFooter />
       <ConsentBanner />
+      <ConciergeWidget />
     </div>
   );
 }

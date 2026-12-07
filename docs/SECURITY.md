@@ -110,7 +110,20 @@ Public routes and admin routes are separated. `/api/admin/*` requires a session 
 
 ---
 
-## 6. Analytics and privacy
+## 6. AI Concierge security and privacy
+
+- The Concierge answers from active, approved knowledge entries and refuses to guess when confidence is low.
+- It never accesses private project records, invoices or another client's data. Existing-client support captures a ticket reference and routes the request for human verification.
+- Contact details are requested only for a voluntary follow-up action. Consent is explicit and separate from starting a chat. Visitors can continue anonymously.
+- Conversation transcripts, page context, selected facts, feedback and summaries are stored as personal data where they contain identifying details.
+- The default retention is 180 days, configurable by an authorised Concierge manager. Administrators can close or redact a transcript; related lead, support and handover records follow their own retention rules.
+- Human availability is derived from configured business hours; the assistant never claims a person is online unless the configuration says so.
+- Meeting requests are recorded as requests, not confirmed bookings, unless a scheduling service confirms them. No calendar integration is configured.
+- Escalation triggers, lead capture, support, handover, scheduling and the agent itself can be disabled. All configuration and knowledge changes are audited.
+- The portrait is a synthetic StyleGAN persona, not a real person. It is labelled as AI. Do not replace it with a real person's likeness without consent and an appropriate licence.
+- Production conversation persistence requires the Concierge Worker endpoints and D1 tables in migration 0003; those are present at schema level but not yet wired to the frontend adapter.
+
+## 6A. Analytics and privacy
 
 First-party analytics is consent-gated and designed for aggregate decisions.
 
@@ -164,13 +177,15 @@ At the time of this repository, no Cloudflare deployment or restore test has bee
 1. The frontend is not yet connected to the Worker API.
 2. No production deployment, load test or restore test has been performed in this environment.
 3. Password reset and email-based invitations are not implemented.
-4. No independent penetration test or accessibility audit has been completed.
+4. No independent penetration test or accessibility audit has been completed beyond the automated axe checks.
 5. Demo records, demo credentials and demo analytics exist in the local build and must not be promoted to production.
 6. Payment reconciliation is an interface only; no provider is connected.
 7. Email and WhatsApp delivery are not configured.
 8. Case studies are illustrative, client details are anonymised and metrics are labelled on each page.
 9. The AI narrative path is implemented but has not been exercised against a live provider.
 10. The local demo localStorage can be read by anyone with access to the browser profile.
+11. Concierge conversations and knowledge currently use the browser-local adapter; the production D1 schema exists but the frontend-to-Worker integration is still pending.
+12. The Concierge synthetic persona is a demonstration asset and requires replacement or documented licensing for commercial use.
 
 Treat these as release blockers, not footnotes. If a requirement cannot be met, state it rather than simulating success.
 

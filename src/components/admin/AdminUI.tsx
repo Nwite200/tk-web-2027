@@ -99,7 +99,7 @@ export function Panel({
   noPadding?: boolean;
 }) {
   return (
-    <section className={cn("rounded-xl border border-white/[0.075] bg-[#080726]/80", className)}>
+    <section className={cn("min-w-0 rounded-xl border border-white/[0.075] bg-[#080726]/80", className)}>
       {(title || action) && (
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.06] px-4 py-3.5">
           <div>
@@ -329,7 +329,7 @@ export function Select({ value, onChange, options, label, className }: { value: 
 
 export function AdminTabs({ tabs, active, onChange }: { tabs: { key: string; label: string; count?: number }[]; active: string; onChange: (key: string) => void }) {
   return (
-    <div className="flex gap-1 overflow-x-auto border-b border-white/[0.07] no-scrollbar" role="tablist">
+    <div className="flex w-full min-w-0 max-w-full gap-1 overflow-x-auto border-b border-white/[0.07] no-scrollbar" role="tablist">
       {tabs.map((tab) => (
         <button
           key={tab.key}

@@ -81,6 +81,7 @@ export function LeadDetailPage() {
   const canClients = can(user?.role, "clients:write");
   const canAi = can(user?.role, "ai:run");
   const linkedProposals = db.proposals.filter((proposal) => proposal.leadId === lead.id);
+  const conciergeConversation = db.conversations.find((conversation) => conversation.leadId === lead.id);
   const budgetLabel = BUDGET_RANGES[lead.budget.currency].find((range) => range.value === lead.budget.range)?.label ?? "Not established";
   const ownerOptions = [{ value: "Unassigned", label: "Unassigned" }, ...db.team.map((member) => ({ value: member.name, label: member.name }))];
   const phoneDigits = lead.contact.phone.replace(/[^\d]/g, "");
@@ -371,6 +372,14 @@ export function LeadDetailPage() {
               </div>
             )}
           </Panel>
+
+          {conciergeConversation && (
+            <Panel title="AI Concierge conversation" description="Captured through the public website assistant" action={<Link to={`/admin/concierge?tab=conversations&conversation=${conciergeConversation.id}`} className="text-[9px] text-electric-300">Open transcript</Link>}>
+              <div className="flex items-center gap-2 text-[9px] text-mist-500"><Sparkle size={12} className="text-royal-400" /> {conciergeConversation.messages.length} messages · {conciergeConversation.page}</div>
+              <p className="mt-2 line-clamp-4 text-[9.5px] leading-4 text-mist-400">{conciergeConversation.summary || "No summary stored."}</p>
+              <div className="mt-2 flex items-center gap-2 text-[8.5px] text-mist-600"><span>Status: {conciergeConversation.status}</span><span>·</span><span>{conciergeConversation.feedback ?? "No feedback"}</span></div>
+            </Panel>
+          )}
 
           <Panel title="Next action" description="A clear next step reduces pipeline leakage">
             {lead.followUpAt ? (

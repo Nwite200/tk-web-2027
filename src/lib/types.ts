@@ -21,6 +21,7 @@ export type Permission =
   | "settings:manage"
   | "ai:run"
   | "ai:approve"
+  | "concierge:manage"
   | "analytics:read";
 
 export interface AdminUser {
@@ -319,6 +320,152 @@ export interface AppSettings {
   aiProviderConfigured: boolean;
 }
 
+export type KnowledgeType = "company" | "service" | "industry" | "pricing" | "faq" | "case-study" | "policy" | "document";
+
+export interface KnowledgeEntry {
+  id: string;
+  type: KnowledgeType;
+  title: string;
+  summary: string;
+  content: string;
+  keywords: string[];
+  url?: string;
+  active: boolean;
+  version: number;
+  source: string;
+  updatedAt: string;
+  updatedBy: string;
+  serviceKey?: string;
+  industrySlug?: string;
+  demo?: boolean;
+}
+
+export type ConciergeAction = "lead-capture" | "human-handover" | "support" | "schedule" | null;
+
+export type ConciergeIntent =
+  | "greeting"
+  | "thanks"
+  | "goodbye"
+  | "pricing"
+  | "service-discovery"
+  | "recommendation"
+  | "portfolio"
+  | "process"
+  | "timeline"
+  | "payment"
+  | "company"
+  | "international"
+  | "ai"
+  | "support"
+  | "human"
+  | "partnership"
+  | "consultation"
+  | "existing-client"
+  | "smalltalk"
+  | "unclear";
+
+export interface ConciergeSource {
+  title: string;
+  url?: string;
+  type: KnowledgeType;
+}
+
+export interface ConciergeMessage {
+  id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  at: string;
+  sources?: ConciergeSource[];
+  suggestions?: string[];
+  action?: ConciergeAction;
+  intent?: ConciergeIntent;
+  lowConfidence?: boolean;
+}
+
+export interface ConciergeFacts {
+  name?: string;
+  email?: string;
+  phone?: string;
+  company?: string;
+  country?: string;
+  industry?: string;
+  services?: string[];
+  challenge?: string;
+  currentSystems?: string;
+  budget?: string;
+  timeline?: string;
+  decisionAuthority?: string;
+  page?: string;
+  meetingPreference?: string;
+  preferredTime?: string;
+  existingClient?: boolean;
+}
+
+export type ConversationStatus = "active" | "lead-captured" | "handover" | "support" | "closed";
+
+export interface ConciergeConversation {
+  id: string;
+  sessionId: string;
+  visitorRef: string;
+  startedAt: string;
+  updatedAt: string;
+  page: string;
+  status: ConversationStatus;
+  messages: ConciergeMessage[];
+  facts: ConciergeFacts;
+  leadId?: string;
+  handoverId?: string;
+  supportRequestId?: string;
+  summary?: string;
+  score?: number;
+  classification?: LeadClassification;
+  feedback?: "helpful" | "not-helpful" | null;
+  reviewed?: boolean;
+  unanswered?: boolean;
+  provider: "grounded-local" | "provider";
+  demo?: boolean;
+}
+
+export type HandoverStatus = "pending" | "in-progress" | "resolved";
+export type HandoverDepartment = "sales" | "support" | "billing" | "partnership" | "general";
+
+export interface ConciergeHandover {
+  id: string;
+  conversationId: string;
+  createdAt: string;
+  reason: string;
+  urgency: "low" | "normal" | "urgent";
+  department: HandoverDepartment;
+  name: string;
+  email: string;
+  phone: string;
+  summary: string;
+  status: HandoverStatus;
+  assignedTo?: string;
+  resolvedAt?: string;
+}
+
+export interface ConciergeConfig {
+  enabled: boolean;
+  greeting: string;
+  greetingDelaySeconds: number;
+  businessStart: string;
+  businessEnd: string;
+  timezone: string;
+  businessDays: number[];
+  leadCaptureEnabled: boolean;
+  handoverEnabled: boolean;
+  supportEnabled: boolean;
+  schedulingEnabled: boolean;
+  calendarConfigured: boolean;
+  providerConfigured: boolean;
+  providerMode: "grounded-local" | "provider";
+  maxMessagesPerConversation: number;
+  retentionDays: number;
+  showSources: boolean;
+  escalationTriggers: string[];
+}
+
 export interface Database {
   version: number;
   seededAt: string;
@@ -338,6 +485,11 @@ export interface Database {
   approvals: Approval[];
   agents: AgentConfig[];
   settings: AppSettings;
+  knowledge: KnowledgeEntry[];
+  knowledgeHistory: KnowledgeEntry[];
+  conversations: ConciergeConversation[];
+  handovers: ConciergeHandover[];
+  concierge: ConciergeConfig;
 }
 
 export interface AssessmentInput {

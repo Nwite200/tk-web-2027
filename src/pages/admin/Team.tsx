@@ -16,6 +16,7 @@ const PERMISSION_LABELS: { key: Permission; label: string }[] = [
   { key: "finance:write", label: "Change finance" },
   { key: "ai:run", label: "Run AI agents" },
   { key: "ai:approve", label: "Approve AI output" },
+  { key: "concierge:manage", label: "Manage AI Concierge" },
   { key: "analytics:read", label: "View analytics" },
   { key: "team:manage", label: "Manage team" },
   { key: "settings:manage", label: "Manage settings" },

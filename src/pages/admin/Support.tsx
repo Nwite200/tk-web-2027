@@ -26,6 +26,7 @@ export function SupportPage() {
     const query = search.toLowerCase().trim();
     return db.supportRequests.filter((item) => {
       const client = db.clients.find((candidate) => candidate.id === item.clientId);
+            const clientLabel = client?.name ?? "Concierge / unverified";
       return (!query || [item.subject, item.assignee, client?.name ?? ""].join(" ").toLowerCase().includes(query)) && (filter === "all" || item.status === filter);
     });
   }, [db.supportRequests, db.clients, search, filter]);
@@ -56,12 +57,13 @@ export function SupportPage() {
         <div className="divide-y divide-white/[0.045]">
           {rows.map((item) => {
             const client = db.clients.find((candidate) => candidate.id === item.clientId);
+            const clientLabel = client?.name ?? "Concierge / unverified";
             return (
               <button key={item.id} type="button" onClick={() => setSelected(item.id)} className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.02]">
                 <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border ${item.priority === "critical" ? "border-rose-400/25 bg-rose-400/10 text-rose-400" : item.priority === "high" ? "border-amber-400/25 bg-amber-400/10 text-amber-400" : "border-white/10 bg-white/[0.03] text-mist-400"}`}><Lifebuoy size={14} /></span>
                 <div className="min-w-0 flex-1">
                   <div className="text-[10.5px] font-medium text-mist-100">{item.subject}</div>
-                  <div className="mt-0.5 text-[8.5px] text-mist-500">{client?.name} · {item.assignee} · {relativeTime(item.createdAt)}</div>
+                  <div className="mt-0.5 text-[8.5px] text-mist-500">{clientLabel} · {item.assignee} · {relativeTime(item.createdAt)}</div>
                 </div>
                 <StatusBadge status={item.priority} className="scale-[0.85]" />
                 <StatusBadge status={item.status} className="scale-[0.85]" />
@@ -79,7 +81,7 @@ export function SupportPage() {
             <div className="flex flex-wrap items-center gap-2"><StatusBadge status={request.priority} /><StatusBadge status={request.status} /><span className="text-[9px] text-mist-600">{formatDateTime(request.createdAt)}</span></div>
             <div className="mt-4 grid grid-cols-2 gap-2">
               {[
-                { label: "Client", value: db.clients.find((client) => client.id === request.clientId)?.name ?? "—" },
+                { label: "Client", value: db.clients.find((client) => client.id === request.clientId)?.name ?? "Concierge / unverified" },
                 { label: "Assignee", value: request.assignee },
                 { label: "SLA target", value: request.sla },
                 { label: "Reference", value: request.id },

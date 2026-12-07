@@ -80,6 +80,12 @@ export function StatusBadge({ status, className }: { status: string; className?:
     review: "border-royal-400/30 bg-royal-500/10 text-royal-400",
     done: "border-mint-400/25 bg-mint-400/10 text-mint-400",
     dormant: "border-mist-500/20 bg-white/5 text-mist-500",
+    "lead-captured": "border-mint-400/25 bg-mint-400/10 text-mint-400",
+    handover: "border-amber-400/25 bg-amber-400/10 text-amber-400",
+    support: "border-cyan-400/25 bg-cyan-400/10 text-cyan-400",
+    closed: "border-mist-500/20 bg-white/5 text-mist-500",
+    normal: "border-electric-400/25 bg-electric-500/10 text-electric-300",
+    urgent: "border-rose-400/30 bg-rose-400/10 text-rose-400",
     invited: "border-amber-400/25 bg-amber-400/10 text-amber-400",
     suspended: "border-rose-400/25 bg-rose-400/10 text-rose-400",
   };

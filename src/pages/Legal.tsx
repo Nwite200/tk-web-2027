@@ -117,13 +117,28 @@ const PRIVACY: LegalSection[] = [
     body: ["This website and our professional services are intended for organisations and adults. We do not knowingly collect personal data from children. If you believe a child has provided personal data, contact us so we can address it."],
   },
   {
+    id: "concierge",
+    title: "13. TK AI Concierge conversations",
+    body: [
+      "When you chat with TK AI Concierge, we store the conversation, the page you started from, selected business facts, any contact details you choose to submit, feedback and an internal summary. We use this to answer your question, route a handover or support request, prepare a lead for human review and improve the quality of the assistant.",
+      "The Concierge is an AI assistant. It answers from an approved knowledge base and may make mistakes. Do not share passwords, payment card details, sensitive personal data or confidential documents in the chat. For existing-client support, the team verifies account ownership before discussing private project records.",
+      "Contact details are requested only when you choose to ask for follow-up. Consent is recorded separately; starting a chat is not treated as consent for marketing. Conversation transcripts and related records are retained for the period configured by TK (180 days by default) unless a lead, support or legal obligation requires longer retention. Authorised administrators can review, redact or close a conversation.",
+      "The visible concierge portrait is a synthetic AI persona, not a real person. It is used to make the assistant recognisable and is labelled as AI in the interface.",
+    ],
+    list: [
+      "You can continue anonymously and still receive general answers.",
+      "You can ask for a human handover; the assistant will not claim a person is immediately available.",
+      "You can request access, correction or deletion of personal data using the contact details below.",
+    ],
+  },
+  {
     id: "changes",
-    title: "13. Changes to this policy",
+    title: "14. Changes to this policy",
     body: ["We may update this policy to reflect changes in our services, technology or legal obligations. The revised version will be published here with an updated date. Material changes affecting existing clients will be communicated directly where appropriate."],
   },
   {
     id: "contact",
-    title: "14. Contact",
+    title: "15. Contact",
     body: ["For privacy questions, access requests or complaints, contact hello@tksoftwaresolutions.com with the subject “Privacy request”. We aim to respond within 30 days or the period required by applicable law."],
   },
 ];
@@ -208,6 +223,7 @@ const TERMS: LegalSection[] = [
       "AI systems can produce incorrect or incomplete output. We design them with grounding, evaluation, human approval and fallback paths, but we do not warrant that output will always be accurate or suitable for an unverified commercial, legal, medical or financial decision.",
       "AI usage is subject to provider availability, rate limits and usage-based costs. We do not sell unlimited AI usage. External messages, pricing changes, publishing and financial actions require human approval unless a separately documented policy authorises otherwise.",
       "The client is responsible for supplying data it is permitted to use and for using AI outputs in compliance with applicable law and its own sector obligations.",
+      "TK AI Concierge answers from the approved knowledge base shown in the TK Client Intelligence administration platform. A recorded meeting request is not a confirmed booking unless the scheduling service or a TK representative confirms it. Consultation requests, handovers and support requests are routed to a human workflow for review.",
     ],
   },
   {

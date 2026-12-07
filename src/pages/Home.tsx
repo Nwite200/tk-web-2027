@@ -15,6 +15,7 @@ import {
   TrendUp,
 } from "@phosphor-icons/react";
 import { DashboardShowcase } from "../components/dashboard/DashboardShowcase";
+import { ConciergeShowcase } from "../components/concierge/ConciergeShowcase";
 import { Reveal, SectionHeading } from "../components/ui/Reveal";
 import { ServiceIcon } from "../components/ui/ServiceIcon";
 import { CurrencyToggle, CurrencyNote } from "../components/ui/Bits";
@@ -139,67 +140,6 @@ function IndustryExplorer() {
               Explore {industry.name} <ArrowRight size={13} />
             </Link>
             {industry.workSlug && <Link to={`/work/${industry.workSlug}`} className="text-xs text-mist-400 underline decoration-white/20 underline-offset-4 transition hover:text-white">See related work</Link>}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function AiPreview() {
-  return (
-    <div className="relative">
-      <div className="absolute -inset-6 rounded-[36px] bg-royal-600/10 blur-[50px]" />
-      <div className="relative overflow-hidden rounded-[24px] border border-white/[0.12] bg-ink-900/95 shadow-[0_40px_100px_-40px_rgba(0,0,0,0.9)]">
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
-          <div className="flex items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-royal-500/15 text-royal-400"><Sparkle size={13} weight="fill" /></span>
-            <span className="text-xs font-medium text-mist-100">Lead Intelligence · assessment</span>
-          </div>
-          <span className="rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-amber-400">Human review</span>
-        </div>
-        <div className="p-5">
-          <div className="flex items-center gap-5">
-            <div className="relative grid h-[84px] w-[84px] shrink-0 place-items-center">
-              <svg viewBox="0 0 84 84" className="absolute inset-0 -rotate-90">
-                <circle cx="42" cy="42" r="36" fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="5" />
-                <circle cx="42" cy="42" r="36" fill="none" stroke="url(#score-grad)" strokeWidth="5" strokeLinecap="round" strokeDasharray="226" strokeDashoffset="45" />
-                <defs>
-                  <linearGradient id="score-grad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#5b8dff" />
-                    <stop offset="100%" stopColor="#a78bfa" />
-                  </linearGradient>
-                </defs>
-              </svg>
-              <div className="text-center">
-                <div className="text-xl font-semibold text-white">80</div>
-                <div className="font-mono text-[7px] uppercase tracking-[0.1em] text-mist-500">Score</div>
-              </div>
-            </div>
-            <div>
-              <div className="text-sm font-medium text-white">Priority opportunity</div>
-              <p className="mt-1 text-[11px] leading-5 text-mist-400">Problem clarity and budget alignment are strong. Decision authority is unconfirmed.</p>
-            </div>
-          </div>
-          <div className="mt-5 space-y-2.5">
-            {[
-              { label: "Problem clarity", value: 92 },
-              { label: "Budget alignment", value: 84 },
-              { label: "Timeline", value: 85 },
-            ].map((row) => (
-              <div key={row.label}>
-                <div className="flex justify-between text-[10px]"><span className="text-mist-500">{row.label}</span><span className="font-mono text-mist-300">{row.value}</span></div>
-                <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-gradient-to-r from-electric-500 to-royal-400" style={{ width: `${row.value}%` }} /></div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-5 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3.5">
-            <div className="flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.13em] text-mist-500"><CheckCircle size={10} className="text-mint-400" /> Next step</div>
-            <p className="mt-1.5 text-[11px] leading-5 text-mist-300">Schedule a 30-minute discovery call within two business days and confirm the commercial decision-maker.</p>
-          </div>
-          <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-3 text-[9px] text-mist-600">
-            <span>Grounded in the submitted enquiry</span>
-            <span className="font-mono">v1.4 rule engine</span>
           </div>
         </div>
       </div>
@@ -564,10 +504,10 @@ export function HomePage() {
         </div>
         <div className="shell grid items-center gap-12 lg:grid-cols-2">
           <Reveal>
-            <div className="eyebrow mb-5">TK Client Intelligence</div>
+            <div className="eyebrow mb-5">TK AI Concierge</div>
             <h2 className="display-sm max-w-xl">AI that prepares the decision. People still make it.</h2>
             <p className="mt-6 max-w-lg text-[15px] leading-7 text-mist-400">
-              Our lead intelligence engine reads every project assessment, explains its score and identifies what is missing. Drafts are prepared for your team, not sent on their behalf.
+              Our lead intelligence engine and TK AI Concierge read every project assessment, explain the score and identify what is missing. Drafts are prepared for your team, not sent on their behalf.
             </p>
             <div className="mt-8 space-y-4">
               {[
@@ -590,7 +530,7 @@ export function HomePage() {
             </div>
           </Reveal>
           <Reveal delay={0.1}>
-            <AiPreview />
+            <ConciergeShowcase />
           </Reveal>
         </div>
       </section>

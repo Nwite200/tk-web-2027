@@ -26,6 +26,7 @@ const LeadsPage = lazy(() => import("./pages/admin/Leads").then((module) => ({ d
 const LeadDetailPage = lazy(() => import("./pages/admin/LeadDetail").then((module) => ({ default: module.LeadDetailPage })));
 const CrmPage = lazy(() => import("./pages/admin/Crm").then((module) => ({ default: module.CrmPage })));
 const AiIntelligencePage = lazy(() => import("./pages/admin/AiIntelligence").then((module) => ({ default: module.AiIntelligencePage })));
+const ConciergeAdminPage = lazy(() => import("./pages/admin/Concierge").then((module) => ({ default: module.ConciergeAdminPage })));
 const ProposalsPage = lazy(() => import("./pages/admin/Proposals").then((module) => ({ default: module.ProposalsPage })));
 const ClientsPage = lazy(() => import("./pages/admin/Clients").then((module) => ({ default: module.ClientsPage })));
 const ProjectsPage = lazy(() => import("./pages/admin/Projects").then((module) => ({ default: module.ProjectsPage })));
@@ -113,6 +114,7 @@ export function App() {
             <Route path="leads/:id" element={<LeadDetailPage />} />
             <Route path="crm" element={<CrmPage />} />
             <Route path="ai-intelligence" element={<AiIntelligencePage />} />
+            <Route path="concierge" element={<ConciergeAdminPage />} />
             <Route path="proposals" element={<ProposalsPage />} />
             <Route path="clients" element={<ClientsPage />} />
             <Route path="projects" element={<ProjectsPage />} />

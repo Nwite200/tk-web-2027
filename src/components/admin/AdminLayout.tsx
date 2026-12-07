@@ -41,6 +41,7 @@ const NAV_GROUPS = [
       { to: "/admin/leads", label: "Leads", icon: ChatCircleDots },
       { to: "/admin/crm", label: "CRM pipeline", icon: Kanban },
       { to: "/admin/ai-intelligence", label: "AI lead intelligence", icon: Robot },
+      { to: "/admin/concierge", label: "AI Concierge", icon: Sparkle },
       { to: "/admin/proposals", label: "Proposals", icon: FileText },
       { to: "/admin/marketing", label: "Marketing", icon: Megaphone },
     ],
@@ -76,6 +77,7 @@ const TITLES: Record<string, string> = {
   "/admin/leads": "Leads",
   "/admin/crm": "CRM pipeline",
   "/admin/ai-intelligence": "AI lead intelligence",
+  "/admin/concierge": "TK AI Concierge",
   "/admin/proposals": "Proposals & quotations",
   "/admin/clients": "Clients",
   "/admin/projects": "Projects",
@@ -186,6 +188,8 @@ export function AdminLayout() {
 
   const pendingApprovals = db.approvals.filter((approval) => approval.status === "pending");
   const overdueFollowUps = db.leads.filter((lead) => lead.followUpAt && new Date(lead.followUpAt).getTime() < Date.now() && !["won", "lost"].includes(lead.status));
+  const pendingHandovers = db.handovers.filter((handover) => handover.status === "pending");
+  const recentConciergeLeads = db.conversations.filter((conversation) => conversation.leadId).slice(0, 3);
   const title = TITLES[location.pathname] ?? (location.pathname.startsWith("/admin/leads/") ? "Lead detail" : "Client Intelligence");
 
   useEffect(() => {
@@ -213,8 +217,8 @@ export function AdminLayout() {
           <div className="flex h-[60px] items-center gap-3 px-4 md:px-6">
             <button type="button" onClick={() => setMobileOpen(true)} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/10 text-mist-300 lg:hidden" aria-label="Open admin menu"><List size={16} /></button>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.14em] text-mist-600">
-                <span>Client Intelligence</span><span>/</span><span className="text-mist-400">{title}</span>
+              <div className="flex min-w-0 items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.14em] text-mist-600">
+                <span className="hidden shrink-0 sm:inline">Client Intelligence</span><span className="hidden sm:inline">/</span><span className="truncate text-mist-400">{title}</span>
               </div>
             </div>
             <form
@@ -231,7 +235,7 @@ export function AdminLayout() {
             <div className="relative">
               <button type="button" onClick={() => setNotificationsOpen(!notificationsOpen)} className="relative grid h-8 w-8 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.025] text-mist-400 transition hover:text-white" aria-label="Notifications">
                 <Bell size={14} />
-                {(pendingApprovals.length + overdueFollowUps.length) > 0 && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-400 ring-2 ring-[#050419]" />}
+                {(pendingApprovals.length + overdueFollowUps.length + pendingHandovers.length) > 0 && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-400 ring-2 ring-[#050419]" />}
               </button>
               {notificationsOpen && (
                 <div className="absolute right-0 top-10 w-[320px] overflow-hidden rounded-xl border border-white/[0.1] bg-[#080726] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)]">
@@ -243,13 +247,25 @@ export function AdminLayout() {
                         <p className="mt-1 line-clamp-2 text-[9.5px] leading-4 text-mist-500">{approval.title}</p>
                       </Link>
                     ))}
-                    {overdueFollowUps.slice(0, 4).map((lead) => (
+                    {overdueFollowUps.slice(0, 3).map((lead) => (
                       <Link key={lead.id} to={`/admin/leads/${lead.id}`} className="block border-b border-white/[0.045] px-4 py-3 transition hover:bg-white/[0.03]">
                         <div className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-rose-400" /><span className="text-[10.5px] text-mist-200">Follow-up overdue</span></div>
                         <p className="mt-1 text-[9.5px] text-mist-500">{lead.contact.company || lead.contact.name}</p>
                       </Link>
                     ))}
-                    {pendingApprovals.length === 0 && overdueFollowUps.length === 0 && <div className="px-4 py-8 text-center text-[10.5px] text-mist-500">Nothing urgent. The workspace is clear.</div>}
+                    {pendingHandovers.slice(0, 3).map((handover) => (
+                      <Link key={handover.id} to="/admin/concierge?tab=handovers" className="block border-b border-white/[0.045] px-4 py-3 transition hover:bg-white/[0.03]">
+                        <div className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-amber-400" /><span className="text-[10.5px] text-mist-200">Concierge handover</span></div>
+                        <p className="mt-1 text-[9.5px] text-mist-500">{handover.name} · {handover.department}</p>
+                      </Link>
+                    ))}
+                    {recentConciergeLeads.slice(0, 2).map((conversation) => (
+                      <Link key={conversation.id} to={`/admin/concierge?tab=conversations&conversation=${conversation.id}`} className="block border-b border-white/[0.045] px-4 py-3 transition hover:bg-white/[0.03]">
+                        <div className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-mint-400" /><span className="text-[10.5px] text-mist-200">AI Concierge lead</span></div>
+                        <p className="mt-1 line-clamp-1 text-[9.5px] text-mist-500">{conversation.facts.company || conversation.visitorRef} · {conversation.score ?? "—"}/100</p>
+                      </Link>
+                    ))}
+                    {pendingApprovals.length === 0 && overdueFollowUps.length === 0 && pendingHandovers.length === 0 && <div className="px-4 py-8 text-center text-[10.5px] text-mist-500">Nothing urgent. The workspace is clear.</div>}
                   </div>
                   <Link to="/admin/ai-intelligence" className="block bg-white/[0.02] px-4 py-2.5 text-center text-[10px] text-electric-300 hover:text-white">Open AI intelligence</Link>
                 </div>

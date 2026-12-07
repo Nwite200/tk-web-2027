@@ -12,6 +12,15 @@ import type {
   Proposal,
   Role,
   Task,
+  SupportRequest,
+  KnowledgeEntry,
+  ConciergeConversation,
+  ConciergeFacts,
+  ConciergeHandover,
+  ConciergeMessage,
+  ConciergeConfig,
+  ConciergeAction,
+  HandoverDepartment,
 } from "./types";
 import { createSeedDatabase } from "./seed";
 import { scoreEnquiry, BUDGET_RANGES, SERVICE_REQUIREMENTS } from "./scoring";
@@ -19,6 +28,8 @@ import { duplicateKey, validateAssessment } from "./validation";
 import { generateTotpSecret, hashPassword, randomHex, totpUri, verifyTotp } from "./crypto";
 import { formatPrice } from "../data/pricing";
 import { formatDate, leadRef, randomId, safeParse } from "./utils";
+import { INDUSTRIES } from "../data/industries";
+import { conciergeGreetingForPage, suggestedQuestionsForPage, summarizeConversation } from "./concierge/engine";
 
 const DB_KEY = "tk.db.v3";
 const SESSION_KEY = "tk.session.v1";
@@ -29,11 +40,11 @@ export const PERMISSIONS: Record<Role, Permission[]> = {
   owner: [
     "leads:read", "leads:write", "clients:read", "clients:write", "projects:read", "projects:write",
     "proposals:read", "proposals:write", "finance:read", "finance:write", "team:manage",
-    "settings:manage", "ai:run", "ai:approve", "analytics:read",
+    "settings:manage", "ai:run", "ai:approve", "concierge:manage", "analytics:read",
   ],
   admin: [
     "leads:read", "leads:write", "clients:read", "clients:write", "projects:read", "projects:write",
-    "proposals:read", "proposals:write", "finance:read", "ai:run", "ai:approve", "analytics:read",
+    "proposals:read", "proposals:write", "finance:read", "ai:run", "ai:approve", "concierge:manage", "analytics:read",
   ],
   analyst: [
     "leads:read", "leads:write", "clients:read", "projects:read", "proposals:read", "proposals:write", "ai:run", "analytics:read",
@@ -46,7 +57,23 @@ export const PERMISSIONS: Record<Role, Permission[]> = {
 function loadDb(): Database {
   if (typeof localStorage === "undefined") return createSeedDatabase();
   const stored = safeParse<Database | null>(localStorage.getItem(DB_KEY), null);
-  if (stored && stored.version === 1 && Array.isArray(stored.leads) && Array.isArray(stored.users)) return stored;
+  if (stored && Array.isArray(stored.leads) && Array.isArray(stored.users)) {
+    const seed = createSeedDatabase();
+    const migrated: Database = {
+      ...seed,
+      ...stored,
+      version: 2,
+      knowledge: Array.isArray(stored.knowledge) && stored.knowledge.length ? stored.knowledge : seed.knowledge,
+      knowledgeHistory: Array.isArray(stored.knowledgeHistory) ? stored.knowledgeHistory : seed.knowledgeHistory,
+      conversations: Array.isArray(stored.conversations) ? stored.conversations : seed.conversations,
+      handovers: Array.isArray(stored.handovers) ? stored.handovers : seed.handovers,
+      concierge: { ...seed.concierge, ...(stored.concierge ?? {}) },
+    };
+    if (stored.version !== 2 || !stored.knowledge || !stored.concierge || !Array.isArray(stored.knowledgeHistory)) {
+      localStorage.setItem(DB_KEY, JSON.stringify(migrated));
+    }
+    return migrated;
+  }
   const seed = createSeedDatabase();
   localStorage.setItem(DB_KEY, JSON.stringify(seed));
   return seed;
@@ -934,4 +961,663 @@ export function getOwnerOptions(): string[] {
 
 export function leadAge(lead: Lead) {
   return formatDate(lead.createdAt);
+}
+
+// ---------------------------------------------------------------------------
+// TK AI Concierge
+// ---------------------------------------------------------------------------
+
+export interface ConciergeLeadInput {
+  name: string;
+  email: string;
+  phone: string;
+  whatsapp: string;
+  company: string;
+  country: string;
+  industry: string;
+  budget: string;
+  currency: "NGN" | "USD" | "GBP";
+  timeline: string;
+  meetingPreference: string;
+  preferredTime: string;
+  notes: string;
+  consent: boolean;
+}
+
+export interface ConciergeHandoverInput {
+  reason: string;
+  urgency: "low" | "normal" | "urgent";
+  department: HandoverDepartment;
+  name: string;
+  email: string;
+  phone: string;
+  company: string;
+  notes: string;
+  consent: boolean;
+}
+
+export interface ConciergeSupportInput {
+  name: string;
+  email: string;
+  company: string;
+  ticketRef: string;
+  subject: string;
+  description: string;
+  priority: "low" | "medium" | "high" | "critical";
+  consent: boolean;
+}
+
+const CONCIERGE_SERVICE_MAP: Record<string, string> = {
+  "website-engineering": "website",
+  "mobile-applications": "mobile",
+  "custom-software": "custom",
+  "enterprise-systems": "custom",
+  "ai-automation": "ai",
+  "cloud-engineering": "cloud",
+  "technology-consultancy": "consultancy",
+  "training-advisory": "training",
+  "enterprise-integration": "custom",
+  "managed-services": "not-sure",
+};
+
+function conciergeGreeting(conversationId: string, page: string, knowledge: KnowledgeEntry[], config: ConciergeConfig): ConciergeMessage {
+  const pageGreeting = conciergeGreetingForPage(page, knowledge);
+  const isDefault = pageGreeting.startsWith("Welcome to TK Software Solutions. I am TK AI Concierge");
+  return {
+    id: randomId("cm_"),
+    role: "assistant",
+    content: `${isDefault ? config.greeting : pageGreeting}\n\nI am an AI assistant. I answer from TK's approved knowledge base. If I cannot verify something, I will say so and offer a human handover.`,
+    at: new Date().toISOString(),
+    suggestions: suggestedQuestionsForPage(page),
+    intent: "greeting",
+  };
+}
+
+export function getConciergeConfig(): ConciergeConfig {
+  return db.concierge;
+}
+
+export function ensureConciergeConversation(sessionId: string, visitorRef: string, page: string): ConciergeConversation {
+  const existing = db.conversations
+    .filter((conversation) => conversation.sessionId === sessionId && conversation.status !== "closed")
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0];
+  if (existing) {
+    if (existing.page !== page) {
+      const next = { ...db, conversations: db.conversations.map((item) => (item.id === existing.id ? { ...item, page } : item)) };
+      commit(next);
+      return next.conversations.find((item) => item.id === existing.id)!;
+    }
+    return existing;
+  }
+  const id = randomId("cc_");
+  const now = new Date().toISOString();
+  const greeting = conciergeGreeting(id, page, db.knowledge, db.concierge);
+  const conversation: ConciergeConversation = {
+    id,
+    sessionId,
+    visitorRef,
+    startedAt: now,
+    updatedAt: now,
+    page,
+    status: "active",
+    messages: [greeting],
+    facts: { page },
+    feedback: null,
+    unanswered: false,
+    provider: "grounded-local",
+  };
+  const retentionCutoff = Date.now() - db.concierge.retentionDays * 86_400_000;
+  const retained = db.conversations.filter((item) => new Date(item.updatedAt).getTime() >= retentionCutoff || item.leadId || item.handoverId || item.supportRequestId);
+  commit({ ...db, conversations: [conversation, ...retained].slice(0, 500) });
+  return conversation;
+}
+
+export function resetConciergeConversation(conversationId: string): ConciergeConversation | null {
+  const conversation = db.conversations.find((item) => item.id === conversationId);
+  if (!conversation) return null;
+  const now = new Date().toISOString();
+  const fresh: ConciergeConversation = {
+    ...conversation,
+    id: randomId("cc_"),
+    startedAt: now,
+    updatedAt: now,
+    status: "active",
+    messages: [],
+    facts: { page: conversation.page },
+    leadId: undefined,
+    handoverId: undefined,
+    supportRequestId: undefined,
+    summary: undefined,
+    score: undefined,
+    classification: undefined,
+    feedback: null,
+    reviewed: false,
+    unanswered: false,
+  };
+  fresh.messages = [conciergeGreeting(fresh.id, fresh.page, db.knowledge, db.concierge)];
+  commit({
+    ...db,
+    conversations: [
+      fresh,
+      ...db.conversations.map((item) => (item.id === conversationId ? { ...item, status: "closed" as const, updatedAt: now } : item)),
+    ],
+  });
+  return fresh;
+}
+
+export function findConciergeConversation(id: string): ConciergeConversation | undefined {
+  return db.conversations.find((item) => item.id === id);
+}
+
+export function appendConciergeMessage(conversationId: string, message: Omit<ConciergeMessage, "id" | "at">): ConciergeMessage | null {
+  const conversation = db.conversations.find((item) => item.id === conversationId);
+  if (!conversation) return null;
+  const entry: ConciergeMessage = {
+    ...message,
+    content: message.content.slice(0, 4000),
+    id: randomId("cm_"),
+    at: new Date().toISOString(),
+  };
+  const messages = [...conversation.messages, entry].slice(-Math.max(10, db.concierge.maxMessagesPerConversation));
+  const next = {
+    ...db,
+    conversations: db.conversations.map((item) =>
+      item.id === conversationId
+        ? {
+            ...item,
+            messages,
+            updatedAt: entry.at,
+            unanswered: item.unanswered || Boolean(entry.lowConfidence),
+          }
+        : item,
+    ),
+  };
+  commit(next);
+  return entry;
+}
+
+export function updateConciergeFacts(conversationId: string, patch: Partial<ConciergeFacts>) {
+  commit({
+    ...db,
+    conversations: db.conversations.map((item) =>
+      item.id === conversationId ? { ...item, facts: { ...item.facts, ...patch }, updatedAt: new Date().toISOString() } : item,
+    ),
+  });
+}
+
+export function setConciergeFeedback(conversationId: string, feedback: "helpful" | "not-helpful") {
+  commit({
+    ...db,
+    conversations: db.conversations.map((item) => (item.id === conversationId ? { ...item, feedback } : item)),
+  });
+}
+
+function createTaskForConcierge(lead: Lead, handover?: ConciergeHandover) {
+  const title = handover
+    ? `Concierge handover: ${handover.name} (${handover.department})`
+    : `Review AI Concierge lead: ${lead.contact.company || lead.contact.name}`;
+  const task: Task = {
+    id: randomId("t_"),
+    title,
+    assignee: handover?.assignedTo ?? "Unassigned",
+    priority: handover?.urgency === "urgent" || lead.score >= 78 ? "high" : lead.score >= 60 ? "medium" : "low",
+    status: "todo",
+    due: new Date(Date.now() + (handover?.urgency === "urgent" ? 2 : 24) * 3_600_000).toISOString(),
+  };
+  return task;
+}
+
+export function captureConciergeLead(
+  conversationId: string,
+  input: ConciergeLeadInput,
+): { ok: boolean; error?: string; lead?: Lead; reference?: string; duplicate?: boolean } {
+  if (!input.name.trim() || !input.email.trim() || !input.company.trim() || !input.consent) {
+    return { ok: false, error: "Name, email, company and consent are required." };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(input.email.trim())) return { ok: false, error: "Enter a valid email address." };
+  const conversation = db.conversations.find((item) => item.id === conversationId);
+  if (!conversation) return { ok: false, error: "Conversation not found." };
+  const existingByConversation = conversation.leadId ? db.leads.find((lead) => lead.id === conversation.leadId) : undefined;
+  if (existingByConversation) {
+    return { ok: true, lead: existingByConversation, reference: existingByConversation.ref, duplicate: true };
+  }
+
+  const email = input.email.trim().toLowerCase();
+  const existing = db.leads.find((lead) => lead.contact.email.toLowerCase() === email)
+    ?? db.leads.find((lead) => lead.contact.company.trim().toLowerCase() === input.company.trim().toLowerCase() && new Date(lead.createdAt).getTime() > Date.now() - 180 * 86_400_000);
+  const services = (conversation.facts.services ?? []).map((service) => CONCIERGE_SERVICE_MAP[service] ?? service).filter((service) => service in SERVICE_REQUIREMENTS);
+  if (services.length === 0) services.push("not-sure");
+  const industrySlug = input.industry || conversation.facts.industry || "";
+  const industryName = INDUSTRIES.find((industry) => industry.slug === industrySlug)?.name ?? (industrySlug || "Other");
+  const challenge = input.notes.trim() || conversation.facts.challenge || summarizeConversation(conversation);
+  const currency = ["NGN", "USD", "GBP"].includes(input.currency) ? input.currency : "NGN";
+  const budgetRange = BUDGET_RANGES[currency].some((range) => range.value === input.budget) ? input.budget : "not-sure";
+  const assessmentInput: AssessmentInput = {
+    contact: {
+      name: input.name.trim(),
+      email,
+      phone: input.phone.trim() || input.whatsapp.trim() || "Not provided",
+      company: input.company.trim(),
+      country: input.country || "Not specified",
+      website: "",
+    },
+    business: {
+      industry: industryName,
+      size: "Not specified",
+      stage: "Not specified",
+      systems: conversation.facts.currentSystems ?? "To be clarified during discovery",
+    },
+    services,
+    challenge: {
+      problem: challenge.slice(0, 1800),
+      currentProcess: conversation.facts.currentSystems ?? "Captured through an AI Concierge conversation; to be confirmed.",
+      notWorking: (conversation.facts.challenge ?? challenge).slice(0, 1800),
+      success: "To be clarified during discovery.",
+    },
+    budget: {
+      range: budgetRange,
+      currency,
+      start: input.timeline || "Not sure yet",
+      delivery: "Flexible / to be agreed",
+    },
+    meeting: {
+      preference: ["WhatsApp", "Phone call", "Video meeting", "Email"].includes(input.meetingPreference) ? (input.meetingPreference as AssessmentInput["meeting"]["preference"]) : "Email",
+      notes: [input.preferredTime ? `Preferred time: ${input.preferredTime} (${Intl.DateTimeFormat().resolvedOptions().timeZone})` : "", input.whatsapp ? `WhatsApp: ${input.whatsapp}` : ""].filter(Boolean).join(" | "),
+    },
+    consent: true,
+    source: "TK AI Concierge",
+  };
+  const enrichedFacts: ConciergeFacts = {
+    ...conversation.facts,
+    name: input.name,
+    email,
+    company: input.company,
+    country: input.country,
+    industry: industryName,
+    budget: budgetRange,
+    timeline: input.timeline,
+    meetingPreference: input.meetingPreference,
+    preferredTime: input.preferredTime,
+  };
+  const summaryText = `${input.company} enquiry via TK AI Concierge. ${summarizeConversation({ ...conversation, facts: enrichedFacts })}`;
+  const assessment = scoreEnquiry(assessmentInput);
+  let lead: Lead;
+  if (existing) {
+    lead = existing;
+    const note: LeadNote = {
+      id: randomId("n_"),
+      createdAt: new Date().toISOString(),
+      author: "TK AI Concierge",
+      body: `New AI Concierge conversation (${conversation.id}). ${summaryText}`,
+      kind: "ai",
+    };
+    const next = updateLeadInDb(db, existing.id, (item) => ({
+      ...item,
+      notes: [note, ...item.notes],
+      tags: Array.from(new Set([...item.tags, "AI Concierge"])),
+      followUpAt: item.followUpAt ?? new Date(Date.now() + 86_400_000).toISOString(),
+    }));
+    const withConversation = {
+      ...next,
+      conversations: next.conversations.map((item) =>
+        item.id === conversationId
+          ? { ...item, leadId: existing.id, status: "lead-captured" as const, summary: summaryText, facts: enrichedFacts, updatedAt: new Date().toISOString() }
+          : item,
+      ),
+    };
+    commit(addAudit(withConversation, "TK AI Concierge", "concierge.lead_matched", existing.ref, conversation.id));
+    return { ok: true, lead: existing, reference: existing.ref, duplicate: true };
+  }
+
+  lead = {
+    id: randomId("ld_"),
+    ref: leadRef(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    contact: assessmentInput.contact,
+    business: assessmentInput.business,
+    services: assessmentInput.services,
+    challenge: assessmentInput.challenge,
+    budget: assessmentInput.budget,
+    meeting: assessmentInput.meeting,
+    status: "new",
+    owner: "Unassigned",
+    source: "TK AI Concierge",
+    score: assessment.score,
+    classification: assessment.classification,
+    assessment,
+    tags: ["AI Concierge", industryName, ...assessmentInput.services],
+    notes: [
+      {
+        id: randomId("n_"),
+        createdAt: new Date().toISOString(),
+        author: "TK AI Concierge",
+        body: `Conversation ${conversation.id}. ${summaryText}`,
+        kind: "ai",
+      },
+    ],
+    consent: true,
+    followUpAt: new Date(Date.now() + 86_400_000).toISOString(),
+  };
+  let next: Database = { ...db, leads: [lead, ...db.leads] };
+  next = {
+    ...next,
+    conversations: next.conversations.map((item) =>
+      item.id === conversationId
+        ? {
+            ...item,
+            leadId: lead.id,
+            status: "lead-captured" as const,
+            summary: summaryText,
+            score: assessment.score,
+            classification: assessment.classification,
+            facts: enrichedFacts,
+            updatedAt: new Date().toISOString(),
+          }
+        : item,
+    ),
+    tasks: [createTaskForConcierge(lead), ...next.tasks],
+  };
+  next = addActivity(next, "TK AI Concierge", "Captured a lead through the website concierge", lead.contact.company, "lead");
+  next = addAudit(next, "TK AI Concierge", "concierge.lead_captured", lead.ref, `${assessment.score}/100 · ${assessment.classification}`);
+  commit(next);
+  return { ok: true, lead, reference: lead.ref };
+}
+
+export function captureConciergeHandover(
+  conversationId: string,
+  input: ConciergeHandoverInput,
+): { ok: boolean; error?: string; handover?: ConciergeHandover } {
+  if (!input.name.trim() || !input.email.trim() || !input.reason.trim() || !input.consent) {
+    return { ok: false, error: "Name, email, reason and consent are required." };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(input.email.trim())) return { ok: false, error: "Enter a valid email address." };
+  const conversation = db.conversations.find((item) => item.id === conversationId);
+  if (!conversation) return { ok: false, error: "Conversation not found." };
+  const existingHandover = db.handovers.find((item) => item.conversationId === conversationId && item.status !== "resolved");
+  if (existingHandover) return { ok: true, handover: existingHandover };
+  const summary = `${input.reason}. ${input.notes} ${summarizeConversation(conversation)}`.trim();
+  const handover: ConciergeHandover = {
+    id: randomId("ch_"),
+    conversationId,
+    createdAt: new Date().toISOString(),
+    reason: input.reason,
+    urgency: input.urgency,
+    department: input.department,
+    name: input.name.trim(),
+    email: input.email.trim().toLowerCase(),
+    phone: input.phone.trim(),
+    summary,
+    status: "pending",
+  };
+  let next: Database = { ...db, handovers: [handover, ...db.handovers] };
+  let lead: Lead | undefined;
+  if (["sales", "general", "partnership"].includes(input.department)) {
+    const leadResult = captureConciergeLead(conversationId, {
+      name: input.name,
+      email: input.email,
+      phone: input.phone,
+      whatsapp: "",
+      company: input.company || conversation.facts.company || "Unspecified organisation",
+      country: conversation.facts.country ?? "Not specified",
+      industry: conversation.facts.industry ?? "",
+      budget: conversation.facts.budget ?? "not-sure",
+      currency: "NGN",
+      timeline: conversation.facts.timeline ?? "Not sure yet",
+      meetingPreference: input.department === "partnership" ? "Email" : "Video meeting",
+      preferredTime: "",
+      notes: input.notes || input.reason,
+      consent: input.consent,
+    });
+    if (leadResult.ok) lead = leadResult.lead;
+    // captureConciergeLead has just persisted; reload the current snapshot before applying handover.
+    next = db;
+    next = { ...next, handovers: [handover, ...next.handovers] };
+  }
+  next = {
+    ...next,
+    conversations: next.conversations.map((item) =>
+      item.id === conversationId
+        ? {
+            ...item,
+            handoverId: handover.id,
+            status: "handover" as const,
+            facts: {
+              ...item.facts,
+              name: input.name,
+              email: input.email,
+              phone: input.phone,
+              company: input.company || item.facts.company,
+            },
+            summary: summary.slice(0, 1800),
+            updatedAt: new Date().toISOString(),
+          }
+        : item,
+    ),
+    tasks: [
+      ...(lead ? [createTaskForConcierge(lead, handover)] : []),
+      ...next.tasks,
+    ],
+  };
+  next = addActivity(next, "TK AI Concierge", "Created a human handover", input.name, "lead");
+  next = addAudit(next, "TK AI Concierge", "concierge.handover_created", handover.id, `${input.department} · ${input.urgency}`);
+  commit(next);
+  return { ok: true, handover };
+}
+
+export function captureConciergeSupport(
+  conversationId: string,
+  input: ConciergeSupportInput,
+): { ok: boolean; error?: string; reference?: string } {
+  if (!input.name.trim() || !input.email.trim() || !input.subject.trim() || !input.description.trim() || !input.consent) {
+    return { ok: false, error: "Name, email, subject, description and consent are required." };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(input.email.trim())) return { ok: false, error: "Enter a valid email address." };
+  const conversation = db.conversations.find((item) => item.id === conversationId);
+  if (!conversation) return { ok: false, error: "Conversation not found." };
+  const request: SupportRequest = {
+    id: randomId("sr_"),
+    clientId: "",
+    subject: `${input.company || "Concierge visitor"} — ${input.subject}`.slice(0, 160),
+    priority: input.priority,
+    status: "open",
+    createdAt: new Date().toISOString(),
+    assignee: "Unassigned",
+    sla: input.priority === "critical" ? "Respond within 2 hours" : input.priority === "high" ? "Respond within 4 hours" : "Respond within 1 business day",
+  };
+  const summary = `Support request via AI Concierge. ${input.ticketRef ? `Ticket reference: ${input.ticketRef}. ` : ""}${input.description}`;
+  const handover: ConciergeHandover = {
+    id: randomId("ch_"),
+    conversationId,
+    createdAt: new Date().toISOString(),
+    reason: input.subject,
+    urgency: input.priority === "critical" || input.priority === "high" ? "urgent" : "normal",
+    department: "support",
+    name: input.name,
+    email: input.email.trim().toLowerCase(),
+    phone: "",
+    summary,
+    status: "pending",
+  };
+  let next: Database = {
+    ...db,
+    supportRequests: [request, ...db.supportRequests],
+    handovers: [handover, ...db.handovers],
+    conversations: db.conversations.map((item) =>
+      item.id === conversationId
+        ? {
+            ...item,
+            status: "support" as const,
+            supportRequestId: request.id,
+            handoverId: handover.id,
+            facts: { ...item.facts, name: input.name, email: input.email, company: input.company, existingClient: true },
+            summary,
+            updatedAt: new Date().toISOString(),
+          }
+        : item,
+    ),
+    tasks: [
+      {
+        id: randomId("t_"),
+        title: `Concierge support: ${input.subject}`,
+        assignee: "Unassigned",
+        priority: input.priority === "critical" ? "high" : input.priority === "high" ? "high" : "medium",
+        status: "todo",
+        due: new Date(Date.now() + (input.priority === "critical" ? 2 : 24) * 3_600_000).toISOString(),
+      },
+      ...db.tasks,
+    ],
+  };
+  next = addActivity(next, "TK AI Concierge", "Recorded an existing-client support request", input.company || input.name, "support");
+  next = addAudit(next, "TK AI Concierge", "concierge.support_created", request.id, `${input.priority} priority; transcript ${conversationId}`);
+  commit(next);
+  return { ok: true, reference: request.id };
+}
+
+export function updateConciergeConfig(patch: Partial<ConciergeConfig>) {
+  const user = requirePermission("concierge:manage");
+  const next = addAudit(
+    { ...db, concierge: { ...db.concierge, ...patch } },
+    user.name,
+    "concierge.config_updated",
+    "TK AI Concierge",
+    Object.keys(patch).join(", "),
+  );
+  commit(addActivity(next, user.name, "Updated AI Concierge configuration", "TK AI Concierge", "system"));
+}
+
+export function saveKnowledgeEntry(input: Omit<KnowledgeEntry, "id" | "version" | "updatedAt" | "updatedBy" | "source"> & { id?: string }): KnowledgeEntry {
+  const user = requirePermission("concierge:manage");
+  const existing = input.id ? db.knowledge.find((entry) => entry.id === input.id) : undefined;
+  if (!input.title.trim() || !input.summary.trim() || !input.content.trim()) throw new Error("Title, summary and content are required.");
+  const entry: KnowledgeEntry = existing
+    ? {
+        ...existing,
+        ...input,
+        id: existing.id,
+        version: existing.version + 1,
+        source: existing.source,
+        updatedAt: new Date().toISOString(),
+        updatedBy: user.name,
+        keywords: input.keywords.map((keyword) => keyword.trim()).filter(Boolean),
+      }
+    : {
+        ...input,
+        id: randomId("kb_"),
+        version: 1,
+        source: "Admin knowledge base",
+        updatedAt: new Date().toISOString(),
+        updatedBy: user.name,
+        keywords: input.keywords.map((keyword) => keyword.trim()).filter(Boolean),
+      };
+  const next = addAudit(
+    {
+      ...db,
+      knowledge: existing ? db.knowledge.map((item) => (item.id === existing.id ? entry : item)) : [entry, ...db.knowledge],
+      knowledgeHistory: existing
+        ? [existing, ...db.knowledgeHistory].slice(0, 250)
+        : db.knowledgeHistory,
+    },
+    user.name,
+    existing ? "concierge.knowledge_updated" : "concierge.knowledge_created",
+    entry.title,
+    `Version ${entry.version}`,
+  );
+  commit(addActivity(next, user.name, existing ? "Updated AI Concierge knowledge" : "Added AI Concierge knowledge", entry.title, "system"));
+  return entry;
+}
+
+export function setKnowledgeActive(id: string, active: boolean) {
+  const user = requirePermission("concierge:manage");
+  const entry = db.knowledge.find((item) => item.id === id);
+  if (!entry) throw new Error("Knowledge entry not found.");
+  const next = addAudit(
+    { ...db, knowledge: db.knowledge.map((item) => (item.id === id ? { ...item, active, version: item.version + 1, updatedAt: new Date().toISOString(), updatedBy: user.name } : item)) },
+    user.name,
+    active ? "concierge.knowledge_published" : "concierge.knowledge_disabled",
+    entry.title,
+  );
+  commit(next);
+}
+
+export function updateConciergeHandover(id: string, status: ConciergeHandover["status"], assignedTo?: string) {
+  const user = requirePermission("leads:write");
+  const handover = db.handovers.find((item) => item.id === id);
+  if (!handover) throw new Error("Handover not found.");
+  const next = addAudit(
+    {
+      ...db,
+      handovers: db.handovers.map((item) =>
+        item.id === id
+          ? { ...item, status, assignedTo: assignedTo ?? item.assignedTo, resolvedAt: status === "resolved" ? new Date().toISOString() : undefined }
+          : item,
+      ),
+      conversations: status === "resolved"
+        ? db.conversations.map((item) => (item.id === handover.conversationId ? { ...item, status: "closed" as const } : item))
+        : db.conversations,
+    },
+    user.name,
+    "concierge.handover_updated",
+    handover.email,
+    status,
+  );
+  commit(addActivity(next, user.name, `Handover ${status.replace("-", " ")}`, handover.name, "lead"));
+}
+
+export function markConciergeConversationReviewed(id: string, reviewed = true) {
+  const user = requirePermission("concierge:manage");
+  commit(addAudit({ ...db, conversations: db.conversations.map((item) => (item.id === id ? { ...item, reviewed } : item)) }, user.name, "concierge.conversation_reviewed", id));
+}
+
+export function redactConciergeConversation(id: string) {
+  const user = requirePermission("concierge:manage");
+  const conversation = db.conversations.find((item) => item.id === id);
+  if (!conversation) throw new Error("Conversation not found.");
+  const next = addAudit(
+    {
+      ...db,
+      conversations: db.conversations.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              messages: [],
+              facts: {},
+              summary: "Transcript and personal details removed under the configured retention policy.",
+              status: "closed" as const,
+            }
+          : item,
+      ),
+    },
+    user.name,
+    "concierge.conversation_redacted",
+    id,
+  );
+  commit(next);
+}
+
+export function setConciergeConversationStatus(id: string, status: ConciergeConversation["status"]) {
+  const user = requirePermission("concierge:manage");
+  const conversation = db.conversations.find((item) => item.id === id);
+  if (!conversation) throw new Error("Conversation not found.");
+  const next = addAudit(
+    { ...db, conversations: db.conversations.map((item) => (item.id === id ? { ...item, status, updatedAt: new Date().toISOString() } : item)) },
+    user.name,
+    "concierge.conversation_status_changed",
+    id,
+    status,
+  );
+  commit(next);
+}
+
+// Keep local demo tabs in sync, so an open Client Intelligence view reflects new
+// Concierge conversations and lead submissions without a manual refresh.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== DB_KEY || !event.newValue) return;
+    const next = safeParse<Database | null>(event.newValue, null);
+    if (next && Array.isArray(next.leads)) {
+      db = { ...db, ...next };
+      notify();
+    }
+  });
 }

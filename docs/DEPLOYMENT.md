@@ -68,7 +68,7 @@ Remote:
 npm run db:migrate:remote
 ```
 
-Review the generated SQL before applying to production. The schema creates users, sessions, leads, notes, clients, projects, tasks, proposals, approvals, support requests, invoices, expenses, campaigns, analytics sessions/events, audit logs, AI runs, documents, team members and settings.
+This applies the initial schema and `0003_concierge.sql` for knowledge entries, Concierge configuration, conversations, messages and handovers. Review the generated SQL before applying to production. The schema creates users, sessions, leads, notes, clients, projects, tasks, proposals, approvals, support requests, invoices, expenses, campaigns, analytics sessions/events, audit logs, AI runs, documents, team members and settings.
 
 Do not store the migration output in the repository if it includes a real password hash. Hashes are still sensitive.
 
@@ -210,6 +210,7 @@ Minimum integration surface:
 | Analytics | `GET /api/admin/analytics/summary` |
 | Documents | `POST /api/admin/documents`, `GET /api/admin/documents/:id` |
 | Audit | `GET /api/admin/audit` |
+| Concierge knowledge/config/conversations | **Schema ready; API endpoints still to be implemented/wired** |
 
 Requests need `credentials: "include"` and, for mutations, `x-tk-client: web`. The Worker enforces same-origin and session permissions. Remove the demo credential panel from the login screen when production auth is connected.
 
@@ -288,6 +289,11 @@ Before announcing a launch:
 - [ ] Proposal cannot be sent before human approval.
 - [ ] AI provider failure does not block intake or invent a result.
 - [ ] Analytics does not record when consent is denied; retention job runs.
+- [ ] The Concierge greeting respects the configured delay and dismissal; it does not appear on contact/assessment routes.
+- [ ] Concierge knowledge changes are versioned, active-only entries are retrieved and disabled entries cannot be quoted.
+- [ ] Concierge lead capture shows no success when persistence fails and records explicit consent.
+- [ ] Human handover never claims immediate availability; support requests do not disclose private records without verification.
+- [ ] Concierge transcript retention and redaction work, and the synthetic persona is clearly labelled.
 - [ ] R2 document download requires a valid session.
 - [ ] Backup export succeeds and a restore has been tested in isolation.
 - [ ] Security headers observed on HTML and API responses.
